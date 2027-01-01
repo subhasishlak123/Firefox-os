@@ -13,7 +13,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.13"
+          gradle-version: "9.7.1"
       - name: Build
         run: |
           if [ -d GeckoOS ]; then cd GeckoOS; fi
