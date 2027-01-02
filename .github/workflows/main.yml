@@ -13,6 +13,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Unpack the project zip (first run only)
+        run: |
+          set -euo pipefail
+          [ -f app/build.gradle.kts ] && exit 0
+          [ -f GeckoBrowser.zip ] || { echo "::error::Upload GeckoBrowser.zip to the repository root"; exit 1; }
+          unzip -q GeckoBrowser.zip -d "$RUNNER_TEMP/unpacked"
+          # GitHub does not let a workflow change workflow files
+          rm -rf "$RUNNER_TEMP/unpacked/GeckoOS/.github"
+          cp -a "$RUNNER_TEMP/unpacked/GeckoOS/." .
+          rm GeckoBrowser.zip
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git commit -m "Unpack project"
+          git push
+
       - name: Check for a newer GeckoView
         id: engine
         run: |
