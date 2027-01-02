@@ -1,0 +1,9 @@
+{
+  "manifest_version": 2,
+  "name": "Lazy loading",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "lazy@geckoos.org" } },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["lazy.js"], "run_at": "document_start", "all_frames": true }
+  ]
+}
