@@ -26,5 +26,5 @@ android {
 }
 kotlin { jvmToolchain(17) }
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview-arm64-v8a:159.0.20261022150525")
+    implementation("org.mozilla.geckoview:geckoview-arm64-v8a:162.0.20261218144139")
 }
