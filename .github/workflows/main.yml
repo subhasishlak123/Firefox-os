@@ -1,88 +1,27 @@
-name: Build APK
+name: Delete all files
 on:
-  push:
-  workflow_dispatch:
-  schedule:
-    - cron: "17 3 * * *"   # daily engine check
+  workflow_dispatch:   # manual only, never runs by itself
+    inputs:
+      confirm:
+        description: "Type DELETE to remove all files"
+        required: true
 permissions:
   contents: write
 concurrency: build
 jobs:
-  build:
+  delete:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Unpack GeckoBrowser.zip if it was uploaded
-        run: |
-          set -euo pipefail
-          [ -f GeckoBrowser.zip ] || exit 0
-          old=$(grep -oP 'geckoview-arm64-v8a:\K[0-9.]+' app/build.gradle.kts 2>/dev/null || true)
-          unzip -q GeckoBrowser.zip -d "$RUNNER_TEMP/unpacked"
-          # GitHub does not let a workflow change workflow files
-          rm -rf "$RUNNER_TEMP/unpacked/GeckoOS/.github"
-          cp -a "$RUNNER_TEMP/unpacked/GeckoOS/." .
-          rm GeckoBrowser.zip
-          # never go back to an older engine
-          new=$(grep -oP 'geckoview-arm64-v8a:\K[0-9.]+' app/build.gradle.kts)
-          keep=$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)
-          sed -i "s/geckoview-arm64-v8a:$new/geckoview-arm64-v8a:$keep/" app/build.gradle.kts
-          git config user.name github-actions
-          git config user.email github-actions@users.noreply.github.com
-          git add -A
-          git commit -m "Unpack project"
-          git push
-
-      - name: Check for a newer GeckoView
-        id: engine
-        run: |
-          set -euo pipefail
-          url=https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview-arm64-v8a/maven-metadata.xml
-          latest=$(curl -fsSL --retry 3 "$url" | grep -oP '<version>\K[0-9.]+' | sort -V | tail -1)
-          current=$(grep -oP 'geckoview-arm64-v8a:\K[0-9.]+' app/build.gradle.kts)
-          newest=$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)
-          echo "current=$current latest=$latest"
-          changed=false
-          if [ "$newest" != "$current" ]; then
-            sed -i "s/geckoview-arm64-v8a:$current/geckoview-arm64-v8a:$newest/" app/build.gradle.kts
-            changed=true
-          fi
-          echo "changed=$changed" >> "$GITHUB_OUTPUT"
-          echo "version=$newest" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ $changed = true ]; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/setup-java@v4
-        if: steps.engine.outputs.build
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-        if: steps.engine.outputs.build
-        with: { gradle-version: "9.7.1" }
-
-      - name: Build
-        if: steps.engine.outputs.build
+      - name: Delete everything except the workflows
         env:
-          KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
+          CONFIRM: ${{ inputs.confirm }}
         run: |
-          if [ -n "$KEYSTORE" ]; then
-            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/debug.keystore"
-            export KEYSTORE_FILE="$RUNNER_TEMP/debug.keystore"
-          fi
-          gradle assembleDebug --stacktrace
-
-      - uses: actions/upload-artifact@v4
-        if: steps.engine.outputs.build
-        with:
-          name: GeckoBrowser-gecko-${{ steps.engine.outputs.version }}
-          path: app/build/outputs/apk/debug/*.apk
-
-      # Runs only after a successful build, so a broken engine is never saved.
-      - name: Save the new engine version
-        if: steps.engine.outputs.changed == 'true'
-        run: |
+          set -euo pipefail
+          [ "$CONFIRM" = "DELETE" ] || { echo "::error::Nothing deleted. Type DELETE exactly."; exit 1; }
+          git rm -r -q --ignore-unmatch -- . ':(exclude).github/workflows'
+          if git diff --cached --quiet; then echo "Already empty"; exit 0; fi
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git commit -am "GeckoView ${{ steps.engine.outputs.version }}"
-          git pull --rebase
+          git commit -q -m "Delete all files"
           git push
